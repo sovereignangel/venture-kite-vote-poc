@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { createClientComponentClient } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import DatePicker from 'react-datepicker';
@@ -10,7 +10,12 @@ import {useForm, SubmitHandler} from 'react-hook-form';
 import {z} from 'zod';
 import {zodResolver} from '@hookform/resolvers/zod';
 
-const supabase = createClientComponentClient();
+function getSupabase() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder'
+  );
+}
 
 // Data Schemas for Trip and Suggestion
 interface Trip {
@@ -69,12 +74,13 @@ export default function TripsPage() {
   }, []);
 
   async function fetchUser() {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await getSupabase().auth.getUser()
+
     setUser(user);
   }
 
   async function fetchTrips() {
-    const { data, error } = await supabase
+    const { data, error } = await getSupabase()
       .from('trips')
       .select('*')
       .order('created_at', { ascending: false });
@@ -92,7 +98,7 @@ export default function TripsPage() {
       return;
     }
 
-    const { data: newTrip, error } = await supabase
+    const { data: newTrip, error } = await getSupabase()
       .from('trips')
       .insert({
         name: data.name,
@@ -113,7 +119,7 @@ export default function TripsPage() {
   }
 
   async function fetchSuggestions(tripId: string) {
-    const { data, error } = await supabase
+    const { data, error } = await getSupabase()
       .from('suggestions')
       .select('*, votes(count)')
       .eq('trip_id', tripId)
@@ -143,7 +149,7 @@ export default function TripsPage() {
       return;
     }
 
-    const { data: newSuggestion, error } = await supabase
+    const { data: newSuggestion, error } = await getSupabase()
       .from('suggestions')
       .insert({
         trip_id: currentTripId,
@@ -168,7 +174,7 @@ export default function TripsPage() {
       return;
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await getSupabase()
       .from('votes')
       .insert({
         suggestion_id: suggestionId,
@@ -194,9 +200,10 @@ export default function TripsPage() {
   }
 
   const getWinningSuggestion = (): Suggestion | undefined => {
+    if (suggestions.length === 0) return undefined;
     return suggestions.reduce((prev, current) =>
       (prev.vote_count > current.vote_count) ? prev : current
-    , undefined);
+    );
   };
 
   return (
